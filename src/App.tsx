@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import WebApp from "@twa-dev/sdk";
 import { supabase } from "./lib/supabase";
 import { WeekdayQuiz } from "./components/WeekdayQuiz";
 import { LivePlayer } from "./components/LivePlayer";
@@ -11,17 +10,17 @@ export default function App() {
   const [tab, setTab] = useState<"weekday" | "sunday">("weekday");
   const [showHost, setShowHost] = useState(false);
 
-    useEffect(() => {
-        const tg = (window as any).Telegram?.WebApp;
-        tg?.ready?.();
-        tg?.expand?.();
+  useEffect(() => {
+    const tg = (window as any).Telegram?.WebApp;
+    tg?.ready?.();
+    tg?.expand?.();
 
-        // Local dev fallback when testing in a normal desktop browser
-        if (!tg?.initData) {
-            setUser({ id: 999999, first_name: "Demo Member" });
-            setAuthStatus("authorized");
-            return;
-        }
+    // Local dev fallback when testing in a normal desktop browser
+    if (!tg?.initData) {
+      setUser({ id: 999999, first_name: "Demo Member" });
+      setAuthStatus("authorized");
+      return;
+    }
 
     const verifyMembership = async () => {
       try {
@@ -65,7 +64,7 @@ export default function App() {
         <div className="status-card">
           <div className="brand-mark" aria-hidden="true">S</div>
           <p className="eyebrow">Shelter Fellowship</p>
-        <h1 className="text-xl font-bold">Membership check failed</h1>
+          <h1 className="text-xl font-bold">Membership check failed</h1>
           <p>Please check your connection and reload the app.</p>
         </div>
       </div>
