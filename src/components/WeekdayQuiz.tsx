@@ -18,7 +18,7 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
     const [loadingQuestions, setLoadingQuestions] = useState(true);
     const [loadError, setLoadError] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [submissionError, setSubmissionError] = useState(false);
+    const [submissionError, setSubmissionError] = useState<string | null>(null);
 
     useEffect(() => {
         let isMounted = true;
@@ -79,7 +79,7 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
     const handleWrittenSubmit = async () => {
         if (!writtenText.trim()) return;
         setLoading(true);
-        setSubmissionError(false);
+        setSubmissionError(null);
         try {
             const { data, error } = await supabase.functions.invoke("grade-written", {
                 body: {
@@ -96,7 +96,16 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
             setFeedback({ score: data.score, text: data.feedback });
         } catch (error) {
             console.error("Failed to grade written answer:", error);
-            setSubmissionError(true);
+            let message = error instanceof Error ? error.message : "Unexpected grading error.";
+            if (error && typeof error === "object" && "context" in error && error.context instanceof Response) {
+                try {
+                    const body = await error.context.clone().json();
+                    if (typeof body.error === "string") message = body.error;
+                } catch {
+                    // Keep the original error message if the response isn't JSON.
+                }
+            }
+            setSubmissionError(message);
         } finally {
             setLoading(false);
         }
@@ -158,7 +167,7 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
                                 {loading ? "Evaluating reflection..." : "Submit reflection"} <span aria-hidden="true">→</span>
                             </button>
                             {submissionError && (
-                                <p className="inline-error">Could not evaluate your reflection. Please try again.</p>
+                                <p className="inline-error">Could not evaluate your reflection: {submissionError}</p>
                             )}
                         </>
                     )}
