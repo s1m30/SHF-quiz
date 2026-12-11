@@ -150,27 +150,51 @@ async function generateQuizPack(title: string, content: string) {
   return generated as { questions: Record<string, unknown>[] };
 }
 
-serve(async (req) => {if (req.method === "OPTIONS") {
-  return new Response("ok", { headers: { ...corsHeaders, "Content-Type": "application/json" } });
-}
-  const { source_type, title, video_id, website_url, raw_text } = await req.json();
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
-  // Route through the requested modular adapter
-  let content = raw_text;
-  if (source_type === "youtube") content = await fetchFromYouTube(video_id);
-  if (source_type === "website") content = await fetchFromWebsite(website_url);
+  try {
+    const { source_type, title, video_id, website_url, raw_text } = await req.json();
 
-  const { data: sermon } = await supabase
-    .from("sermons")
-    .insert({ title, source_type, raw_content: content })
-    .select()
-    .single();
+    // Route through the requested modular adapter
+    let content = raw_text;
+    if (source_type === "youtube") content = await fetchFromYouTube(video_id);
+    if (source_type === "website") content = await fetchFromWebsite(website_url);
+    if (typeof content !== "string" || !content.trim()) {
+      throw new Error("No sermon content was extracted.");
+    }
 
-  const generated = await generateQuizPack(title, content);
-  const rows = generated.questions.map((q: any) => ({ ...q, sermon_id: sermon.id }));
-  await supabase.from("questions").insert(rows);
+    const { data: sermon, error: sermonError } = await supabase
+      .from("sermons")
+      .insert({ title, source_type, raw_content: content })
+      .select()
+      .single();
 
-  return new Response(JSON.stringify({ success: true, sermon_id: sermon.id, count: rows.length }), {
-    headers: { "Content-Type": "application/json" }
-  });
+    if (sermonError) {
+      throw new Error(`Failed to save sermon: ${sermonError.message}`);
+    }
+    if (!sermon) {
+      throw new Error("Failed to save sermon: the database returned no sermon record.");
+    }
+
+    const generated = await generateQuizPack(title, content);
+    const rows = generated.questions.map((q) => ({ ...q, sermon_id: sermon.id }));
+    const { error: questionsError } = await supabase.from("questions").insert(rows);
+    if (questionsError) {
+      throw new Error(`Failed to save generated questions: ${questionsError.message}`);
+    }
+
+    return new Response(JSON.stringify({ success: true, sermon_id: sermon.id, count: rows.length }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unexpected sermon ingestion error.";
+    console.error("Sermon ingestion failed:", error);
+    return new Response(JSON.stringify({ success: false, error: message }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
 });
