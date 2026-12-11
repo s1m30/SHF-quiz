@@ -9,6 +9,7 @@ export default function App() {
   const [user, setUser] = useState<{ id: number; first_name: string } | null>(null);
   const [tab, setTab] = useState<"weekday" | "sunday">("weekday");
   const [showHost, setShowHost] = useState(false);
+  const [deniedReason, setDeniedReason] = useState<string | null>(null);
 
   useEffect(() => {
     const tg = (window as any).Telegram?.WebApp;
@@ -27,12 +28,20 @@ export default function App() {
         const { data, error } = await supabase.functions.invoke("verify-member", {
           body: { initData: tg.initData }
         });
+
+        if (data?.authorized === false) {
+          setDeniedReason(data.reason ?? null);
+          setAuthStatus("denied");
+          return;
+        }
+
         if (error) throw error;
 
         if (data?.authorized) {
           setUser(data.user);
           setAuthStatus("authorized");
         } else {
+          setDeniedReason(data?.reason ?? null);
           setAuthStatus("denied");
         }
       } catch (error) {
@@ -79,6 +88,7 @@ export default function App() {
           <p className="eyebrow">Shelter Fellowship</p>
           <h1>Members only</h1>
           <p>Please join our Telegram group to access weekly quizzes and Sunday games.</p>
+          {deniedReason && <p className="debug-reason">Debug reason: {deniedReason}</p>}
         </div>
       </div>
     );
