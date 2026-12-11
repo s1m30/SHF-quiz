@@ -81,7 +81,7 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
         setLoading(true);
         setSubmissionError(null);
         try {
-            const { data, error } = await supabase.functions.invoke("grade-written", {
+            const { data, error, response } = await supabase.functions.invoke("grade-written", {
                 body: {
                     telegram_user_id: user.id,
                     telegram_name: user.first_name,
@@ -90,6 +90,11 @@ export function WeekdayQuiz({ user }: { user: { id: number; first_name: string }
                     rubric: current.correct_answer,
                     user_answer: writtenText
                 }
+            });
+            console.info("grade-written response", {
+                status: response?.status,
+                hasData: data !== null,
+                error: error?.message ?? null
             });
             if (error) throw error;
             if (!data) throw new Error("The grading function returned no result.");
