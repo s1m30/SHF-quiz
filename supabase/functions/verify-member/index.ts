@@ -48,7 +48,13 @@ serve(async (req) => {if (req.method === "OPTIONS") {
   const status = tgData?.result?.status;
   const isMember = ["creator", "administrator", "member", "restricted"].includes(status);
 
-  return new Response(JSON.stringify({ authorized: isMember, user }), {
-    headers: { "Content-Type": "application/json" },
-  });
+  return new Response(
+  JSON.stringify({
+    authorized: isMember,
+    status: tgData.result?.status ?? null,
+    reason: tgData.ok ? `status:${tgData.result?.status}` : tgData.description,
+    user,
+  }),
+  { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+);
 });
