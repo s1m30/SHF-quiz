@@ -36,14 +36,33 @@ serve(async (req) => {
       }
     );
 
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
-      throw new Error(`Gemini API returned HTTP ${res.status}.`);
+      const apiMessage = data?.error?.message;
+      const apiStatus = data?.error?.status;
+      console.error("Gemini grading API request failed", {
+        httpStatus: res.status,
+        apiStatus,
+        apiMessage
+      });
+      throw new Error(
+        `Gemini API returned HTTP ${res.status}${apiStatus ? ` (${apiStatus})` : ""}: ${apiMessage || "No error details returned."}`
+      );
     }
 
-    const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    const resultText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (typeof resultText !== "string") {
-      throw new Error("Gemini returned no grading result.");
+      const blockReason = data?.promptFeedback?.blockReason;
+      const finishReason = data?.candidates?.[0]?.finishReason;
+      console.error("Gemini returned no grading text", {
+        hasCandidates: Array.isArray(data?.candidates),
+        candidateCount: data?.candidates?.length ?? 0,
+        blockReason,
+        finishReason
+      });
+      throw new Error(
+        `Gemini returned no grading text${blockReason ? ` (prompt blocked: ${blockReason})` : ""}${finishReason ? ` (finish reason: ${finishReason})` : ""}.`
+      );
     }
 
     let result: { score?: unknown; feedback?: unknown };
